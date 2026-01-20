@@ -1,0 +1,28 @@
+# --- Dépendances Principales de l'Application ---
+
+Flask>=2.0
+Flask-Login>=0.5
+Flask-SocketIO>=5.0
+requests>=2.25
+psutil>=5.8
+paramiko>=2.7
+beautifulsoup4>=4.9
+Flask-Cors>=3.0
+python-dotenv>=0.21
+# Pour le support de l'authentification forte et la gestion des blueprints
+itsdangerous>=2.0
+# Pour la compatibilité avec les blueprints Flask
+Werkzeug>=2.0
+# Pour la gestion des websockets performante (optionnel mais recommandé)
+websocket-client>=1.0
+# Pour la gestion des logs avancée (optionnel)
+loguru>=0.7
+# Pour la gestion des fichiers statiques (optionnel)
+flask-compress>=1.13
+python-nmap>=0.7.1
+
+# --- Dépendances pour le Déploiement en Production ---
+# Recommandé pour faire tourner l'application avec un vrai serveur WSGI
+# Gunicorn est le serveur, et Eventlet est nécessaire pour le support de WebSocket.
+gunicorn>=20.0
+eventlet>=0.30

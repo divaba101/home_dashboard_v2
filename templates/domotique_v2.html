@@ -1,0 +1,71 @@
+{% extends "base_v2.html" %}
+
+{% block content %}
+<h2>Appareils Domotiques détectés</h2>
+<div id="domotique-list" class="glass" style="margin-bottom:30px;">
+    <button class="btn" onclick="scanDomotique()">Scanner le réseau (Ping)</button>
+    <button class="btn btn-green" onclick="scanHomeAssistant()">Lister via Home Assistant</button>
+    <div id="scan-status" style="margin:15px 0;color:#888;"></div>
+    <table style="width:100%;margin-top:20px;">
+        <thead>
+            <tr><th>IP</th><th>Nom d'hôte</th><th>État</th><th>Type/Classe</th></tr>
+        </thead>
+        <tbody id="devices-tbody">
+            <tr><td colspan="4" style="text-align:center;color:#aaa;">Aucun scan effectué.</td></tr>
+        </tbody>
+    </table>
+</div>
+<script>
+function scanDomotique() {
+    document.getElementById('scan-status').innerText = 'Scan réseau en cours...';
+    fetch('/api/domotique/scan')
+        .then(r => r.json())
+        .then(data => {
+            const tbody = document.getElementById('devices-tbody');
+            if(data.devices && data.devices.length) {
+                tbody.innerHTML = data.devices.map(d => `
+                    <tr>
+                        <td>${d.ip}</td>
+                        <td>${d.hostname || '<em>(inconnu)</em>'}</td>
+                        <td>${d.state}</td>
+                        <td><em>-</em></td>
+                    </tr>
+                `).join('');
+                document.getElementById('scan-status').innerText = `${data.count} appareil(s) détecté(s) par scan réseau.`;
+            } else {
+                tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:#aaa;">Aucun appareil détecté.</td></tr>';
+                document.getElementById('scan-status').innerText = 'Aucun appareil détecté.';
+            }
+        })
+        .catch(e => {
+            document.getElementById('scan-status').innerText = 'Erreur lors du scan : ' + e;
+        });
+}
+
+function scanHomeAssistant() {
+    document.getElementById('scan-status').innerText = 'Lecture Home Assistant...';
+    fetch('/api/domotique/ha_devices')
+        .then(r => r.json())
+        .then(data => {
+            const tbody = document.getElementById('devices-tbody');
+            if(data.devices && data.devices.length) {
+                tbody.innerHTML = data.devices.map(d => `
+                    <tr>
+                        <td>${d.attributes && d.attributes.ip ? d.attributes.ip : '<em>(?)</em>'}</td>
+                        <td>${d.attributes && d.attributes.friendly_name ? d.attributes.friendly_name : d.entity_id}</td>
+                        <td>${d.state}</td>
+                        <td>${d.entity_id.split('.')[0]}</td>
+                    </tr>
+                `).join('');
+                document.getElementById('scan-status').innerText = `${data.count} entité(s) détectée(s) via Home Assistant.`;
+            } else {
+                tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:#aaa;">Aucune entité détectée.</td></tr>';
+                document.getElementById('scan-status').innerText = 'Aucune entité détectée.';
+            }
+        })
+        .catch(e => {
+            document.getElementById('scan-status').innerText = 'Erreur Home Assistant : ' + e;
+        });
+}
+</script>
+{% endblock %}

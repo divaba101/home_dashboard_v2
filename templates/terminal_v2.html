@@ -1,0 +1,39 @@
+{% extends "base_v2.html" %}
+
+{% block content %}
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/xterm@5.1.0/css/xterm.css">
+<script src="https://cdn.jsdelivr.net/npm/xterm@5.1.0/lib/xterm.js"></script>
+
+<h2>Terminal Interactif</h2>
+<div class="terminal-wrapper">
+    <div id="terminal" style="height: 60vh;"></div>
+</div>
+
+<script>
+    const term = new Terminal({
+        cursorBlink: true,
+        fontSize: 14,
+        fontFamily: "'SF Mono', monospace",
+        theme: {
+            background: '#000000',
+            foreground: '#ffffff',
+            cursor: '#ffffff'
+        }
+    });
+    term.open(document.getElementById('terminal'));
+
+    const socket = io();
+
+    socket.on('connect', () => {
+        term.write('\r\n\x1b[32m[Connexion établie]\x1b[0m\r\n');
+        socket.emit('t_start', { sid: socket.id });
+    });
+
+    term.onData(data => socket.emit('t_in', { data, sid: socket.id }));
+    socket.on('t_out', d => term.write(d.data));
+
+    socket.on('disconnect', () => {
+        term.write('\r\n\x1b[31m[Connexion perdue]\x1b[0m\r\n');
+    });
+</script>
+{% endblock %}

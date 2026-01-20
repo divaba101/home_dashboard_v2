@@ -1,0 +1,472 @@
+/* --- Variables & Reset --- */
+:root {
+    --bg-color: #f0f2f5;
+    --text-color: #1d1d1f;
+    --accent-color: #007aff;
+    --green-color: #34c759;
+    --gray-color: #8e8e93;
+    --border-color: rgba(0, 0, 0, 0.1);
+    --font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+
+body {
+    font-family: var(--font-family);
+    background-color: var(--bg-color);
+    color: var(--text-color);
+    margin: 0;
+    padding-top: 60px; /* Hauteur de la nav-bar */
+}
+
+h1, h2, h3, h4, h5, h6 {
+    font-weight: 700;
+}
+
+a {
+    color: var(--accent-color);
+    text-decoration: none;
+    transition: opacity 0.2s;
+}
+a:hover {
+    opacity: 0.7;
+}
+
+/* --- Barre de Navigation --- */
+.nav-bar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 60px;
+    display: flex;
+    align-items: center;
+    padding: 0 25px;
+    background: rgba(255, 255, 255, 0.7);
+    backdrop-filter: blur(15px);
+    -webkit-backdrop-filter: blur(15px);
+    border-bottom: 1px solid var(--border-color);
+    z-index: 100;
+}
+
+.nav-title {
+    font-weight: 700;
+    font-size: 20px;
+    margin-right: auto;
+}
+
+.nav-link {
+    font-weight: 500;
+    font-size: 15px;
+    color: var(--text-color);
+    padding: 8px 15px;
+    border-radius: 8px;
+    transition: background-color 0.2s;
+}
+
+.nav-link:hover {
+    background-color: rgba(0, 0, 0, 0.05);
+    opacity: 1;
+}
+
+.nav-toggle {
+    display: none;
+    background: none;
+    border: none;
+    font-size: 28px;
+    margin-left: 10px;
+    cursor: pointer;
+}
+
+/* --- Conteneur Principal --- */
+.container {
+    max-width: 1200px;
+    margin: 30px auto;
+    padding: 0 20px;
+}
+
+/* --- Éléments de Style (Glass, Boutons, etc.) --- */
+.glass {
+    background: rgba(255, 255, 255, 0.8);
+    border: 1px solid var(--border-color);
+    border-radius: 20px;
+    padding: 25px;
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05);
+}
+
+.btn {
+    display: inline-block;
+    background-color: var(--accent-color);
+    color: #fff;
+    border: none;
+    padding: 12px 25px;
+    border-radius: 12px;
+    font-weight: 600;
+    font-size: 14px;
+    cursor: pointer;
+    text-align: center;
+    transition: transform 0.2s;
+}
+.btn:hover {
+    transform: scale(1.03);
+    opacity: 1;
+    color: #fff;
+}
+.btn-green {
+    background-color: var(--green-color);
+}
+
+.btn-inactive {
+    background-color: #ccc !important;
+    color: #888 !important;
+    cursor: not-allowed !important;
+    pointer-events: none !important;
+    opacity: 0.5 !important;
+}
+
+/* --- Grilles et Mises en Page --- */
+.grid {
+    display: grid;
+    gap: 20px;
+}
+
+.grid-cols-2 { grid-template-columns: repeat(2, 1fr); }
+.grid-cols-3 { grid-template-columns: repeat(3, 1fr); }
+.grid-autofill { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.grid-logs { grid-template-columns: 1fr 380px; }
+
+
+/* --- Styles Spécifiques aux Pages --- */
+
+/* index.html */
+.stat-donut {
+    text-align: center;
+}
+.donut-wrapper {
+    height: 100px;
+    position: relative;
+}
+.donut-text {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    font-weight: 700;
+    font-size: 18px;
+}
+.stat-label {
+    font-size: 12px;
+    margin-top: 10px;
+    font-weight: 500;
+    text-transform: uppercase;
+    color: var(--gray-color);
+}
+.service-card {
+    text-align: center;
+    padding: 20px;
+}
+.service-title {
+    font-weight: 600;
+}
+.service-port {
+    font-size: 11px;
+    color: var(--gray-color);
+    margin-bottom: 15px;
+}
+
+/* explorer.html */
+.explorer-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+    background: rgba(0,0,0,0.03);
+    padding: 12px 15px;
+    border-radius: 12px;
+}
+.explorer-path {
+    font-family: monospace;
+    font-size: 13px;
+    color: #666;
+    word-break: break-all;
+}
+.file-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 14px;
+    border-bottom: 1px solid var(--border-color);
+    transition: background-color 0.2s;
+}
+.file-item:hover {
+    background-color: rgba(0,0,0,0.02);
+}
+.file-info {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    flex: 1;
+}
+.file-icon { font-size: 22px; }
+.download-icon {
+    font-size: 18px;
+    opacity: 0.6;
+}
+.download-icon:hover { opacity: 1; }
+
+/* logs.html */
+.log-form {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 15px;
+}
+.log-input {
+    flex: 1;
+    padding: 12px;
+    border-radius: 12px;
+    border: 1px solid var(--border-color);
+    font-family: 'SF Mono', monospace;
+    font-size: 13px;
+}
+#logContent {
+    background: #1d1d1f;
+    color: var(--green-color);
+    padding: 20px;
+    border-radius: 15px;
+    height: 500px;
+    overflow: auto;
+    font-family: 'SF Mono', monospace;
+    font-size: 12px;
+    line-height: 1.6;
+    white-space: pre-wrap;
+}
+.ai-box {
+    border-left: 4px solid var(--green-color);
+}
+.ai-response {
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+/* terminal.html */
+.terminal-wrapper {
+    background: #000;
+    padding: 15px;
+    border-radius: 15px;
+}
+
+/* login.html */
+.login-container {
+    max-width: 400px;
+    margin: 10vh auto;
+    text-align: center;
+}
+.login-form {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+}
+.login-input {
+    padding: 15px;
+    border-radius: 12px;
+    border: 1px solid var(--border-color);
+    font-size: 16px;
+    text-align: center;
+}
+.error-message {
+    color: #ff3b30;
+    font-weight: 500;
+    margin-top: 15px;
+}
+/* --- Version 3.0 --- */
+/* Ajout des styles pour l'upload et les messages flash */
+
+/* --- Styles pour l'Explorateur v3 --- */
+
+/* Conteneur du formulaire d'upload */
+.upload-form-container {
+    padding: 15px 25px;
+    margin-bottom: 20px;
+}
+
+.upload-form-container form {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+}
+/* On cache le vrai input[type=file] */
+.upload-form-container input[type="file"] {
+    display: none;
+}
+/* On style le label comme un bouton */
+.upload-form-container .btn {
+    padding: 8px 15px;
+    font-size: 13px;
+    cursor: pointer; /* Ajout pour indiquer que c'est cliquable */
+}
+.upload-form-container span {
+    font-size: 13px;
+    color: var(--gray-color);
+}
+
+/* Lien pour remonter */
+.up-link-item {
+    background-color: rgba(0,0,0,0.02);
+}
+.up-link-item .file-info {
+    font-weight: 600;
+    color: var(--gray-color);
+    text-decoration: none;
+    display: flex;
+    align-items: center;
+    width: 100%;
+}
+
+/* Messages Flash */
+.flash-message {
+    padding: 15px;
+    margin-bottom: 20px;
+    border-radius: 12px;
+    font-weight: 500;
+}
+.flash-message.success {
+    background-color: rgba(52, 199, 89, 0.15); /* Vert */
+    color: #28a745;
+}
+.flash-message.error {
+    background-color: rgba(255, 59, 48, 0.15); /* Rouge */
+    color: #dc3545;
+}
+
+/* --- Responsive Design --- */
+@media (max-width: 1024px) {
+  .container {
+    max-width: 100%;
+    padding: 0 10px;
+  }
+  .grid-cols-3 {
+    grid-template-columns: 1fr 1fr;
+  }
+  .grid-cols-2 {
+    grid-template-columns: 1fr;
+  }
+  .grid-logs {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 700px) {
+  .nav-bar {
+    flex-direction: row;
+    flex-wrap: wrap;
+    height: auto;
+    padding: 10px 5px;
+    gap: 8px;
+    justify-content: flex-start;
+    align-items: flex-start;
+  }
+  .nav-title {
+    flex: 1 1 100%;
+    margin-bottom: 6px;
+  }
+  .nav-toggle {
+    display: inline-block;
+  }
+  .nav-links {
+    display: none;
+    flex-direction: column;
+    width: 100%;
+    background: rgba(255,255,255,0.95);
+    border-radius: 0 0 12px 12px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+    margin-top: 6px;
+    padding-bottom: 8px;
+  }
+  .nav-links.open {
+    display: flex;
+  }
+  .nav-link {
+    margin-bottom: 4px;
+    flex: 1 1 100%;
+    min-width: 120px;
+    text-align: left;
+    padding: 10px 12px;
+  }
+  .container {
+    margin: 10px auto;
+    padding: 0 4px;
+  }
+  .glass {
+    padding: 12px;
+    border-radius: 12px;
+  }
+  .grid-cols-3, .grid-autofill {
+    grid-template-columns: 1fr;
+  }
+  .grid-logs {
+    grid-template-columns: 1fr;
+  }
+  .donut-wrapper {
+    height: 70px;
+  }
+  .donut-text {
+    font-size: 15px;
+  }
+  .stat-label {
+    font-size: 11px;
+  }
+  .service-card {
+    padding: 10px;
+  }
+  .explorer-header {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 8px 6px;
+    font-size: 13px;
+  }
+  .file-item {
+    padding: 8px;
+    font-size: 13px;
+  }
+  #logContent {
+    padding: 10px;
+    font-size: 11px;
+    height: 250px;
+  }
+  .ai-response {
+    font-size: 12px;
+  }
+  .terminal-wrapper {
+    padding: 6px;
+    border-radius: 8px;
+  }
+  .login-container {
+    max-width: 98vw;
+    margin: 5vh auto;
+    padding: 0 2vw;
+  }
+  .login-input {
+    padding: 10px;
+    font-size: 14px;
+  }
+}
+
+@media (max-width: 480px) {
+  .nav-title {
+    font-size: 16px;
+  }
+  h1, h2, h3 {
+    font-size: 1.1em;
+  }
+  .btn, .btn-green {
+    padding: 8px 10px;
+    font-size: 12px;
+    border-radius: 8px;
+  }
+  .upload-form-container {
+    padding: 8px 2px;
+    margin-bottom: 10px;
+  }
+  .flash-message {
+    padding: 8px;
+    font-size: 13px;
+  }
+}

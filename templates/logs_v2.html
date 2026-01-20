@@ -1,0 +1,81 @@
+{% extends "base_v2.html" %}
+
+{% block content %}
+<h2>IA Doctor</h2>
+
+<div class="grid grid-logs">
+    <!-- Colonne de gauche : Logs -->
+    <div class="glass">
+        <form method="post" class="log-form">
+            <input type="text" name="file_path" value="{{ file_path }}" class="log-input">
+            <button type="submit" class="btn">Lire</button>
+        </form>
+        
+        {% if error %}
+        <div style="color: #ff3b30; background: rgba(255, 59, 48, 0.1); padding: 15px; border-radius: 12px; margin-bottom: 15px;">{{ error }}</div>
+        {% endif %}
+        
+        <div id="logContent">
+            {%- for line in lines -%}{{ line }}{%- endfor -%}
+        </div>
+    </div>
+
+    <!-- Colonne de droite : IA -->
+    <div style="display: flex; flex-direction: column; gap: 20px;">
+        <div class="glass">
+            <h3 style="margin-top: 0;">Diagnostic IA</h3>
+            <p style="font-size: 13px; color: #666; margin-bottom: 20px;">L'IA analyse les dernières lignes pour détecter des erreurs.</p>
+            <button id="aiBtn" onclick="analyzeLogs()" class="btn btn-green" style="width: 100%;">Lancer l'analyse</button>
+        </div>
+
+        <div id="aiResponseBox" class="glass ai-box" style="display: none;">
+            <h4 style="margin-top: 0; font-size: 14px; text-transform: uppercase; color: #8e8e93;">Réponse de l'IA</h4>
+            <div id="aiResult" class="ai-response"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+// On s'assure que la connexion socket est établie
+const socket = io();
+
+async function analyzeLogs() {
+    const btn = document.getElementById('aiBtn');
+    const resBox = document.getElementById('aiResponseBox');
+    const resDiv = document.getElementById('aiResult');
+    const logs = document.getElementById('logContent').innerText;
+
+    btn.innerText = "Analyse en cours...";
+    btn.disabled = true;
+    resBox.style.display = "block";
+    // On vide la réponse précédente
+    resDiv.innerHTML = "<em>L'IA réfléchit...</em>";
+
+    // On envoie la demande d'analyse via WebSocket
+    socket.emit('analyze_logs', { logs: logs, sid: socket.id });
+}
+
+// Écouteur pour les morceaux de la réponse de l'IA
+socket.on('ai_chunk', function(data) {
+    const resDiv = document.getElementById('aiResult');
+    const chunk = data.chunk;
+
+    // Si c'est le premier morceau, on remplace le message "L'IA réfléchit..."
+    if (resDiv.innerHTML === "<em>L'IA réfléchit...</em>") {
+        resDiv.innerHTML = "";
+    }
+    
+    // On ajoute le nouveau morceau à la réponse existante
+    // On remplace les sauts de ligne par des balises <br> pour l'affichage HTML
+    resDiv.innerHTML += chunk.replace(/\n/g, '<br>');
+});
+
+// Écouteur pour la fin du flux
+socket.on('ai_stream_end', function() {
+    const btn = document.getElementById('aiBtn');
+    btn.innerText = "Relancer une analyse";
+    btn.disabled = false;
+});
+</script>
+
+{% endblock %}

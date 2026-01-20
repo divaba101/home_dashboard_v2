@@ -1,0 +1,95 @@
+{% extends "base_v2.html" %}
+
+{% block content %}
+<h2>Tableau de Bord</h2>
+
+<div class="glass">
+    <div class="grid grid-cols-3">
+        {% for id in ['cpu', 'ram', 'disk'] %}
+        <div class="stat-donut">
+            <div class="donut-wrapper">
+                <canvas id="{{id}}Donut"></canvas>
+                <div class="donut-text" id="{{id}}-text">--%</div>
+            </div>
+            <div class="stat-label">{{id|upper}}</div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+<h3 style="margin-top: 40px;">Services Actifs</h3>
+<div id="service-grid" class="grid grid-autofill">
+    <!-- Les services seront injectés ici par JavaScript -->
+</div>
+
+<script>
+    const socket = io();
+    
+    // Fonction pour créer un graphique en donut
+    const createDonut = (id, color) => new Chart(document.getElementById(id), {
+        type: 'doughnut',
+        data: {
+            datasets: [{
+                data: [0, 100],
+                backgroundColor: [color, 'rgba(0,0,0,0.05)'],
+                borderWidth: 0,
+                borderRadius: 5
+            }]
+        },
+        options: {
+            cutout: '82%',
+            plugins: { legend: { display: false }, tooltip: { enabled: false } },
+            animation: { duration: 400 }
+        }
+    });
+
+    // Initialisation des graphiques
+    const charts = {
+        cpu: createDonut('cpuDonut', '#007aff'),
+        ram: createDonut('ramDonut', '#34c759'),
+        disk: createDonut('diskDonut', '#ff9500')
+    };
+    
+    // Mise à jour des graphiques via WebSocket
+    socket.on('sys_stats', data => {
+        ['cpu', 'ram', 'disk'].forEach(key => {
+            charts[key].data.datasets[0].data = [data[key], 100 - data[key]];
+            charts[key].update();
+            document.getElementById(`${key}-text`).innerText = data[key] + '%';
+        });
+    });
+
+    // Fonction pour détecter si on est en accès externe (domaine différent de localhost/127.0.0.1)
+    function isExternalAccess() {
+        const host = window.location.hostname;
+        return host !== 'localhost' && host !== '127.0.0.1';
+    }
+
+    // Fonction pour mettre à jour les services via API
+    function updateServices() {
+        // On ajoute le paramètre ?external=1 si accès externe
+        const url = isExternalAccess() ? '/api/services?external=1' : '/api/services';
+        fetch(url)
+            .then(response => response.json())
+            .then(data => {
+                const grid = document.getElementById('service-grid');
+                grid.innerHTML = data.map(service => {
+                    // Si accès externe et url contient '127.0.0.1', bouton inactif
+                    const isInactive = isExternalAccess() && service.url.includes('127.0.0.1');
+                    return `
+                        <div class="glass service-card">
+                            <div class="service-title">${service.title}</div>
+                            <div class="service-port">Port ${service.port}</div>
+                            <a href="${isInactive ? '#' : service.url}" target="_blank" class="btn${isInactive ? ' btn-inactive' : ''}" ${isInactive ? 'tabindex="-1" aria-disabled="true" style="pointer-events:none;opacity:0.5;"' : ''}>Ouvrir</a>
+                        </div>
+                    `;
+                }).join('');
+            })
+            .catch(error => console.error("Erreur de mise à jour des services:", error));
+    }
+
+    // Premier appel et intervalle
+    updateServices();
+    setInterval(updateServices, 15000); // Mettre à jour toutes les 15 secondes
+</script>
+{% endblock %}
