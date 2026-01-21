@@ -21,6 +21,8 @@ from flask_login import (LoginManager, UserMixin, login_user,
 from flask_socketio import SocketIO
 from werkzeug.security import check_password_hash
 from werkzeug.utils import secure_filename
+from flask_limiter import Limiter
+from flask_limiter.util import get_remote_address
 
 # Importation des configurations et services
 from config_v2 import Config
@@ -29,6 +31,9 @@ from services.domotique_v2 import domotique_bp
 
 # --- Blueprints importés pour découpage logique ---
 from services.monitor_v2 import monitor_bp
+from services.auth_bp import auth_bp
+from services.explorer_bp import explorer_bp
+from services.domotique_v2 import domotique_bp
 
 # --- Initialisation de l'application ---
 app = Flask(__name__)
@@ -37,7 +42,6 @@ socketio = SocketIO(app, cors_allowed_origins="*", async_mode='threading')
 
 # --- Authentification ---
 login_manager = LoginManager(app)
-# login_manager.login_view = 'login'  # Supprimé car provoque une erreur de typage
 login_manager.login_message = "Veuillez vous connecter pour accéder à cette page."
 
 class User(UserMixin):
@@ -51,9 +55,13 @@ def load_user(user_id):
 # --- Enregistrement des blueprints/services ---
 app.register_blueprint(monitor_bp)
 app.register_blueprint(domotique_bp)
+app.register_blueprint(auth_bp, url_prefix='/auth')
+app.register_blueprint(explorer_bp)
 
 # --- Auth routes ---
-@app.route('/login', methods=['GET', 'POST'])
+limiter = Limiter(app, key_func=get_remote_address)
+@app.route('/login', methods=['POST'])
+@limiter.limit("5 per minute")
 def login():
     if request.method == 'POST':
         password = request.form.get('password', '')
@@ -77,69 +85,6 @@ def logout():
 def index():
     return render_template('index_v2.html')
 
-@app.route('/explorer')
-@login_required
-def explorer():
-    base_path = os.path.abspath(Config.EXPLORER_ROOT)
-    req_path = request.args.get('path', base_path)
-    abs_path = os.path.abspath(req_path)
-
-    if not abs_path.startswith(base_path):
-        abort(403, "Accès non autorisé.")
-    
-    try:
-        all_files = sorted(os.listdir(abs_path))
-        visible_files = [f for f in all_files if not f.startswith('.')]
-
-        items = []
-        for name in visible_files:
-            full_path = os.path.join(abs_path, name)
-            items.append({
-                "name": name,
-                "path": full_path,
-                "is_dir": os.path.isdir(full_path)
-            })
-
-        parent_path = os.path.dirname(abs_path)
-        show_up_link = abs_path != base_path and parent_path.startswith(base_path)
-
-        return render_template('explorer_v2.html', 
-                               items=items, 
-                               path=abs_path, 
-                               parent_path=parent_path,
-                               show_up_link=show_up_link)
-    except FileNotFoundError:
-        abort(404, "Le dossier n'existe pas.")
-    except PermissionError:
-        abort(403, "Permission refusée pour accéder à ce dossier.")
-
-@app.route('/upload', methods=['POST'])
-@login_required
-def upload_file():
-    base_path = os.path.abspath(Config.EXPLORER_ROOT)
-    upload_path = request.form.get('path', base_path)
-    
-    if not os.path.abspath(upload_path).startswith(base_path) or not os.path.isdir(upload_path):
-        flash("Tentative d'upload dans un dossier non autorisé.", "error")
-        return redirect(url_for('explorer'))
-
-    if 'file' not in request.files or request.files['file'].filename == '':
-        flash("Aucun fichier sélectionné.", "error")
-        return redirect(url_for('explorer', path=upload_path))
-
-    file = request.files['file']
-    filename = secure_filename(file.filename or "")
-    if not filename:
-        flash("Nom de fichier invalide.", "error")
-        return redirect(url_for('explorer', path=upload_path))
-    
-    try:
-        file.save(os.path.join(upload_path, filename))
-        flash(f"Le fichier '{filename}' a été uploadé avec succès !", "success")
-    except Exception as e:
-        flash(f"Erreur lors de l'upload du fichier : {e}", "error")
-        
-    return redirect(url_for('explorer', path=upload_path))
 
 @app.route('/download')
 @login_required
@@ -160,12 +105,16 @@ def download_file():
         abort(404, "Le fichier n'existe pas.")
 
 
-def is_path_safe(path):
-    abs_path = os.path.abspath(path)
-    for allowed_dir in Config.ALLOWED_LOG_DIRS:
-        if abs_path.startswith(os.path.abspath(allowed_dir)) and os.path.isfile(abs_path):
-            return True
-    return False
+def is_path_safe(path: str) -> bool:
+    """Vérifie si un chemin est autorisé en résolvant les liens symboliques."""
+    try:
+        abs_path = os.path.realpath(path)
+        return any(
+            abs_path.startswith(os.path.realpath(allowed_dir))
+            for allowed_dir in Config.ALLOWED_LOG_DIRS
+        ) and os.path.isfile(abs_path)
+    except (OSError, RuntimeError):
+        return False
 
 @app.route('/logs', methods=['GET', 'POST'])
 @login_required
@@ -189,10 +138,6 @@ def logs():
 def terminal():
     return render_template('terminal_v2.html')
 
-@app.route('/domotique')
-@login_required
-def domotique_devices():
-    return render_template('domotique_v2.html')
 
 # --- API et WebSockets ---
 def is_external_request():
