@@ -1,0 +1,12 @@
+setup.py
+home_dashboard.egg-info/PKG-INFO
+home_dashboard.egg-info/SOURCES.txt
+home_dashboard.egg-info/dependency_links.txt
+home_dashboard.egg-info/top_level.txt
+services/__init__.py
+services/ai_engine.py
+services/auth_bp.py
+services/domotique_v2.py
+services/explorer_bp.py
+services/models.py
+services/monitor_v2.py

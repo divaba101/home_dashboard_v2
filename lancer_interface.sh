@@ -8,8 +8,8 @@ LOG_FILE="home_dashboard_interface.log"
 # Activer l'environnement virtuel
 source .venv/bin/activate
 
-# Lancer Streamlit pour qu'il ecoute sur le port 5000
-nohup python3 app_v2.py --server.address 0.0.0.0 --server.port 5000  > $LOG_FILE 2>&1 &
+# Lancer l'application Flask (la configuration IP/Port est dans app_v2.py)
+nohup python3 app_v2.py > $LOG_FILE 2>&1 &
 
 echo "🚀 Home dashboard est lancé sur le port 5000"
 echo "📄 Les logs sont disponibles dans $LOG_FILE"

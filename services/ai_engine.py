@@ -1,14 +1,25 @@
 import requests
-import re
+import json
+from config_v2 import Config
 
-def analyze_logs(logs_text, token, api_url):
-    headers = {"Authorization": f"Bearer {token}"}
-    prompt = f"Expert Pop!_OS. Analyse et donne commandes de fix CMD: {logs_text[-1000:]}"
+def analyze_logs_stream(logs_text):
+    """
+    Envoie les logs à Ollama et retourne un générateur pour le streaming.
+    """
+    prompt = f"Expert Linux. Analyse ces logs et propose une solution :\n\n{logs_text[-2000:]}"
+    payload = {
+        "model": Config.OLLAMA_MODEL,
+        "prompt": prompt,
+        "stream": True
+    }
+    
     try:
-        r = requests.post(api_url, headers=headers, json={"inputs": prompt}, timeout=10)
-        result = r.json()
-        # Logique de parsing pour extraire CMD:
-        ans = result[0]['generated_text'].split(prompt)[-1]
-        return re.sub(r'CMD: (.*)', r'<div class="cmd-box"><code>\1</code></div>', ans)
+        # Timeout augmenté (300s) pour laisser le temps au modèle de se charger en RAM/VRAM
+        with requests.post(Config.OLLAMA_API_URL, json=payload, stream=True, timeout=300) as r:
+            r.raise_for_status()
+            for line in r.iter_lines():
+                if line:
+                    chunk = json.loads(line)
+                    yield chunk.get('response', '')
     except Exception as e:
-        return f"Erreur IA : {str(e)}"
+        yield f"Erreur IA : {str(e)}"

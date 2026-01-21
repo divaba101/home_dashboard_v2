@@ -14,11 +14,11 @@
         <div class="nav-title">🌲 Sequoia</div>
         <button class="nav-toggle" aria-label="Menu" onclick="toggleNav()">☰</button>
         <div class="nav-links" id="navLinks">
-            <a href="{{ url_for(''auth.login'') }}" class="nav-link">Dashboard</a>
-            <a href="{{ url_for('explorer_bp') }}" class="nav-link">Fichiers</a>
+            <a href="{{ url_for('index') }}" class="nav-link">Dashboard</a>
+            <a href="{{ url_for('explorer') }}" class="nav-link">Fichiers</a>
             <a href="{{ url_for('logs') }}" class="nav-link">IA Doctor</a>
             <a href="{{ url_for('terminal') }}" class="nav-link">Terminal</a>
-            <a href="{{ url_for('domotique_bp') }}" class="nav-link">Domotique</a>
+            <a href="{{ url_for('domotique_devices') }}" class="nav-link">Domotique</a>
             <a href="{{ url_for('logout') }}" class="nav-link" style="margin-left: 20px;">Déconnexion</a>
         </div>
     </nav>

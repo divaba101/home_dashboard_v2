@@ -16,7 +16,7 @@
 <!-- Formulaire d'upload de fichiers -->
 <div class="glass upload-form-container">
     <form action="{{ url_for('upload_file') }}" method="post" enctype="multipart/form-data">
-        <input type="hidden" name="path" value="{{ path }}">
+        <input type="hidden" name="path" value="{{ current_path }}">
         <label for="file-upload" class="btn">Choisir un fichier</label>
         <input id="file-upload" type="file" name="file" onchange="this.form.submit()">
         <span id="file-name-display">Aucun fichier sélectionné</span>
@@ -26,26 +26,26 @@
 
 <div class="glass">
     <div class="explorer-header">
-        <code class="explorer-path">{{ path }}</code>
+        <code class="explorer-path">{{ current_path }}</code>
     </div>
 
     <div>
         <!-- Lien pour remonter d'un niveau -->
-        {% if show_up_link %}
+        {% if parent_path %}
         <div class="file-item up-link-item">
-            <a href="{{ url_for('explorer', path=parent_path) }}" class="file-info">
+            <a href="{{ url_for('explorer.explorer', path=parent_path) }}" class="file-info">
                 <span class="file-icon">⤴️</span>
                 <span>.. (Dossier Parent)</span>
             </a>
         </div>
         {% endif %}
 
-        {% for item in items %}
+        {% for item in files %}
         <div class="file-item">
             <div class="file-info">
                 <span class="file-icon">{{ "📂" if item.is_dir else "📄" }}</span>
                 {% if item.is_dir %}
-                    <a href="{{ url_for('explorer', path=item.path) }}" style="flex: 1;">
+                    <a href="{{ url_for('explorer.explorer', path=item.path) }}" style="flex: 1;">
                         {{ item.name }}
                     </a>
                 {% else %}
@@ -60,7 +60,7 @@
         </div>
         {% endfor %}
 
-        {% if not items and not show_up_link %}
+        {% if not files and not parent_path %}
         <div style="text-align: center; color: #999; padding: 40px;">Ce dossier est vide.</div>
         {% endif %}
     </div>

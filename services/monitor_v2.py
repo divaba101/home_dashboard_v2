@@ -4,6 +4,7 @@ from bs4 import BeautifulSoup
 import logging
 from flask import Blueprint
 import nmap
+from config_v2 import Config
 
 monitor_bp = Blueprint('monitor', __name__)
 
@@ -34,7 +35,6 @@ def get_web_title(port):
 
 def scan_active_services(external=False, external_host=None):
     """Scanne les ports en écoute et identifie les services actifs. Si external=True, adapte les URLs selon le mapping."""
-    from config_v2 import Config
     services = []
     ignored_ports = {5000, 22}
     mapping = Config.EXTERNAL_PORT_MAPPING
@@ -79,7 +79,7 @@ def api_scan_network():
     scanner = nmap.PortScanner()
     try:
         # Adapter le subnet à votre réseau local si besoin
-        subnet = '192.168.1.0/24'
+        subnet = Config.LOCAL_SUBNET
         scan_result = scanner.scan(hosts=subnet, arguments='-sn')
         hosts = [h for h in scan_result['scan']]
         return {"devices": hosts, "count": len(hosts)}

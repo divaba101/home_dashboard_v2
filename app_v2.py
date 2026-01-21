@@ -12,36 +12,31 @@ import threading
 import time
 import re
 import requests
-import paramiko
+import pty
 import psutil
 from flask import (Flask, render_template, redirect, url_for, request, 
                    jsonify, send_from_directory, abort, Response, flash)
 from flask_login import (LoginManager, UserMixin, login_user, 
                          login_required, logout_user)
+from flask_limiter import Limiter
+from flask_limiter.util import get_remote_address
 from flask_socketio import SocketIO
 from werkzeug.security import check_password_hash
 from werkzeug.utils import secure_filename
-from flask_limiter import Limiter
-from flask_limiter.util import get_remote_address
-
-# Importation des configurations et services
 from config_v2 import Config
-from services.monitor_v2 import scan_active_services, get_sys_stats
-from services.domotique_v2 import domotique_bp
-
-# --- Blueprints importés pour découpage logique ---
-from services.monitor_v2 import monitor_bp
-from services.auth_bp import auth_bp
+from services.monitor_v2 import scan_active_services, get_sys_stats, monitor_bp
 from services.explorer_bp import explorer_bp
 from services.domotique_v2 import domotique_bp
 
 # --- Initialisation de l'application ---
 app = Flask(__name__)
 app.config.from_object(Config)
-socketio = SocketIO(app, cors_allowed_origins="*", async_mode='threading')
+# On force le mode 'threading' pour assurer la compatibilité avec les PTYs (terminaux) et éviter les blocages Eventlet
+socketio = SocketIO(app, cors_allowed_origins=[], async_mode='threading')
 
 # --- Authentification ---
 login_manager = LoginManager(app)
+login_manager.login_view = 'login'
 login_manager.login_message = "Veuillez vous connecter pour accéder à cette page."
 
 class User(UserMixin):
@@ -55,12 +50,11 @@ def load_user(user_id):
 # --- Enregistrement des blueprints/services ---
 app.register_blueprint(monitor_bp)
 app.register_blueprint(domotique_bp)
-app.register_blueprint(auth_bp, url_prefix='/auth')
 app.register_blueprint(explorer_bp)
 
 # --- Auth routes ---
-limiter = Limiter(app, key_func=get_remote_address)
-@app.route('/login', methods=['POST'])
+limiter = Limiter(key_func=get_remote_address, app=app)
+@app.route('/login', methods=['GET', 'POST'])
 @limiter.limit("5 per minute")
 def login():
     if request.method == 'POST':
@@ -79,10 +73,30 @@ def logout():
     logout_user()
     return redirect(url_for('login'))
 
+# --- Préchauffage IA ---
+_ai_preload_started = False
+
+def preload_ai_model():
+    """Tâche de fond pour charger le modèle Ollama en mémoire."""
+    print(f"🔄 Préchauffage du modèle IA ({Config.OLLAMA_MODEL}) en arrière-plan...")
+    try:
+        requests.post(
+            Config.OLLAMA_API_URL,
+            json={"model": Config.OLLAMA_MODEL, "prompt": " ", "stream": False},
+            timeout=300
+        )
+        print(f"✅ Modèle IA ({Config.OLLAMA_MODEL}) chargé et prêt !")
+    except Exception as e:
+        print(f"⚠️ Impossible de pré-charger le modèle IA : {e}")
+
 # --- Page d'accueil ---
 @app.route('/')
 @login_required
 def index():
+    global _ai_preload_started
+    if not _ai_preload_started:
+        socketio.start_background_task(preload_ai_model)
+        _ai_preload_started = True
     return render_template('index_v2.html')
 
 
@@ -104,6 +118,31 @@ def download_file():
     except FileNotFoundError:
         abort(404, "Le fichier n'existe pas.")
 
+@app.route('/upload', methods=['POST'])
+@login_required
+def upload_file():
+    if 'file' not in request.files:
+        flash('Aucun fichier sélectionné')
+        return redirect(url_for('explorer.explorer'))
+    
+    file = request.files['file']
+    if file.filename == '':
+        flash('Aucun fichier sélectionné')
+        return redirect(url_for('explorer.explorer'))
+        
+    current_path = request.form.get('path', '')
+    base_path = os.path.abspath(Config.EXPLORER_ROOT)
+    target_dir = os.path.normpath(os.path.join(base_path, current_path))
+    
+    if not target_dir.startswith(base_path):
+        abort(403, "Chemin non autorisé.")
+
+    if file:
+        filename = secure_filename(file.filename)
+        file.save(os.path.join(target_dir, filename))
+        flash(f'Fichier {filename} envoyé avec succès.')
+        
+    return redirect(url_for('explorer.explorer', path=current_path))
 
 def is_path_safe(path: str) -> bool:
     """Vérifie si un chemin est autorisé en résolvant les liens symboliques."""
@@ -138,6 +177,17 @@ def logs():
 def terminal():
     return render_template('terminal_v2.html')
 
+# --- Route de compatibilité pour corriger l'erreur de lien dans le template ---
+@app.route('/explorer_redirect')
+@login_required
+def explorer():
+    """Redirection pour supporter url_for('explorer') utilisé dans base_v2.html"""
+    return redirect(url_for('explorer.explorer'))
+
+@app.route('/domotique')
+@login_required
+def domotique_devices():
+    return render_template('domotique_v2.html')
 
 # --- API et WebSockets ---
 def is_external_request():
@@ -161,7 +211,7 @@ def domotique_toggle():
     if not device_id:
         return jsonify({"success": False, "error": "ID de l'appareil manquant."}), 400
 
-    device = next((d for d in app.config['DOMOTIQUE_DEVICES'] if d['id'] == device_id), None)
+    device = next((d for d in app.config.get('DOMOTIQUE_DEVICES', []) if d['id'] == device_id), None)
     if not device:
         return jsonify({"success": False, "error": "Appareil non trouvé."}), 404
 
@@ -175,41 +225,62 @@ def domotique_toggle():
 from flask import has_request_context
 import json
 
-ssh_sessions = {}
+term_sessions = {}
 
 @socketio.on('t_start')
 def t_start(data):
-    sid = data.get('sid')
+    sid = request.sid
+    if sid in term_sessions:
+        return
     try:
-        client = paramiko.SSHClient()
-        client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
-        client.connect("127.0.0.1", username=os.getlogin(), port=22)
-        channel = client.invoke_shell()
-        ssh_sessions[sid] = (client, channel)
-        def listen(c, r):
-            while True:
-                try:
-                    if c.recv_ready():
-                        socketio.emit('t_out', {'data': c.recv(1024).decode('utf-8', 'ignore')}, to=r)
-                    time.sleep(0.01)
-                except Exception:
-                    break
-        threading.Thread(target=listen, args=(channel, sid), daemon=True).start()
+        # On utilise pty pour spawner un vrai terminal (plus besoin de SSH local)
+        (child_pid, fd) = pty.fork()
+        if child_pid == 0:
+            # Processus enfant : on lance le shell
+            os.environ['TERM'] = 'xterm'
+            shell = os.environ.get('SHELL', '/bin/bash')
+            # On lance le shell en mode login (-l) pour avoir le prompt complet et charger le profil
+            os.execv(shell, [shell, '-l'])
+        else:
+            # Processus parent : on lit la sortie
+            term_sessions[sid] = fd
+            socketio.emit('t_out', {'data': '\r\n\x1b[32m[Session Terminal Active]\x1b[0m\r\n'}, to=sid)
+            
+            def read_output(fd, sid):
+                while True:
+                    try:
+                        # Lecture bloquante simple (plus robuste dans un thread natif)
+                        output = os.read(fd, 1024)
+                        if not output:
+                            break
+                        socketio.emit('t_out', {'data': output.decode('utf-8', 'ignore')}, to=sid)
+                    except OSError:
+                        break
+                if sid in term_sessions:
+                    del term_sessions[sid]
+            # Utilisation d'un thread natif pour éviter les blocages avec eventlet/pty
+            thread = threading.Thread(target=read_output, args=(fd, sid))
+            thread.daemon = True
+            thread.start()
     except Exception as e:
-        socketio.emit('t_out', {'data': f"\r\nErreur de connexion SSH: {e}\r\n"}, to=sid)
+        socketio.emit('t_out', {'data': f"\r\nErreur de démarrage du terminal: {e}\r\n"}, to=sid)
 
 @socketio.on('t_in')
 def t_in(data):
-    sid = data.get('sid')
-    if sid in ssh_sessions:
-        ssh_sessions[sid][1].send(data['data'])
+    sid = request.sid
+    if sid in term_sessions:
+        fd = term_sessions[sid]
+        try:
+            os.write(fd, data['data'].encode())
+        except OSError:
+            pass
 
 @socketio.on('disconnect')
-def t_disconnect(data):
-    sid = data.get('sid')
-    if sid in ssh_sessions:
-        client, _ = ssh_sessions.pop(sid)
-        client.close()
+def t_disconnect(data=None):
+    sid = request.sid
+    if sid in term_sessions:
+        fd = term_sessions.pop(sid)
+        os.close(fd)
 
 @socketio.on('analyze_logs')
 def handle_ai_analysis(data):
@@ -234,7 +305,7 @@ Logs à analyser :
         response = requests.post(
             Config.OLLAMA_API_URL,
             json=payload,
-            timeout=60,
+            timeout=300,  # Augmenté à 5min pour permettre le chargement du modèle en mémoire
             stream=True
         )
         response.raise_for_status()
@@ -247,6 +318,13 @@ Logs à analyser :
                         socketio.emit('ai_chunk', {'chunk': content}, to=sid)
                 except json.JSONDecodeError:
                     continue
+        socketio.emit('ai_stream_end', to=sid)
+    except requests.exceptions.HTTPError as e:
+        if e.response.status_code == 404:
+            error_msg = f"Le modèle IA '{Config.OLLAMA_MODEL}' n'est pas installé sur le serveur. Lancez la commande : `ollama pull {Config.OLLAMA_MODEL}`"
+        else:
+            error_msg = f"Erreur HTTP Ollama : {e}"
+        socketio.emit('ai_chunk', {'chunk': f"\n**Erreur :** {error_msg}"}, to=sid)
         socketio.emit('ai_stream_end', to=sid)
     except requests.exceptions.ConnectionError:
         error_msg = "Connexion refusée. Le serveur Ollama est-il bien en cours d'exécution ?"
@@ -264,4 +342,4 @@ def background_stats_emitter():
 # --- Démarrage de l'application ---
 if __name__ == '__main__':
     socketio.start_background_task(background_stats_emitter)
-    socketio.run(app, host='0.0.0.0', port=5000, allow_unsafe_werkzeug=True, debug=True)
+    socketio.run(app, host='0.0.0.0', port=5000, debug=False, allow_unsafe_werkzeug=True)

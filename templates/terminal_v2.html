@@ -3,6 +3,7 @@
 {% block content %}
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/xterm@5.1.0/css/xterm.css">
 <script src="https://cdn.jsdelivr.net/npm/xterm@5.1.0/lib/xterm.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xterm-addon-fit@0.7.0/lib/xterm-addon-fit.js"></script>
 
 <h2>Terminal Interactif</h2>
 <div class="terminal-wrapper">
@@ -20,7 +21,14 @@
             cursor: '#ffffff'
         }
     });
+    
+    // Ajout de l'addon pour adapter la taille du terminal au conteneur
+    const fitAddon = new FitAddon.FitAddon();
+    term.loadAddon(fitAddon);
+    
     term.open(document.getElementById('terminal'));
+    fitAddon.fit(); // Ajustement initial
+    window.addEventListener('resize', () => fitAddon.fit()); // Ajustement au redimensionnement
 
     const socket = io();
 
