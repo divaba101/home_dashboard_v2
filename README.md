@@ -81,4 +81,4 @@ Ce projet est puissant. **Ne l'expose pas directement sur Internet** sans un VPN
 
 **Happy Hacking !** 👾
 
-*Projet maintenu par [Ton Nom]*
+*Projet maintenu par divaba101*
