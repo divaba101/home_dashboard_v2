@@ -1,28 +1,34 @@
-<!-- Version 3.0: Ajout upload, lien parent, messages flash -->
 {% extends "base_v2.html" %}
+
+{% block title %}Fichiers - Home Dashboard{% endblock %}
 
 {% block content %}
 <h2>Explorateur de fichiers</h2>
 
-<!-- Section pour les messages flash -->
 {% with messages = get_flashed_messages(with_categories=true) %}
   {% if messages %}
     {% for category, message in messages %}
-      <div class="flash-message {{ category }}">{{ message }}</div>
+      <div class="flash-message {{ category }}" role="status">{{ message }}</div>
     {% endfor %}
   {% endif %}
 {% endwith %}
 
-<!-- Formulaire d'upload de fichiers -->
+{% if not root_missing %}
 <div class="glass upload-form-container">
-    <form action="{{ url_for('upload_file') }}" method="post" enctype="multipart/form-data">
+    <form action="{{ url_for('explorer.upload') }}" method="post" enctype="multipart/form-data">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" name="path" value="{{ current_path }}">
         <label for="file-upload" class="btn">Choisir un fichier</label>
-        <input id="file-upload" type="file" name="file" onchange="this.form.submit()">
-        <span id="file-name-display">Aucun fichier sélectionné</span>
+        <input id="file-upload" type="file" name="file" required>
+        <span id="file-name-display" class="file-name-display">Aucun fichier sélectionné</span>
+        <label class="overwrite-label">
+            <input type="checkbox" name="overwrite" value="1">
+            Remplacer si existant
+        </label>
+        <button type="submit" id="upload-submit" class="btn btn-green" disabled>Envoyer</button>
     </form>
 </div>
-
+{% endif %}
 
 <div class="glass">
     <div class="explorer-header">
@@ -30,7 +36,6 @@
     </div>
 
     <div>
-        <!-- Lien pour remonter d'un niveau -->
         {% if parent_path %}
         <div class="file-item up-link-item">
             <a href="{{ url_for('explorer.explorer', path=parent_path) }}" class="file-info">
@@ -45,32 +50,45 @@
             <div class="file-info">
                 <span class="file-icon">{{ "📂" if item.is_dir else "📄" }}</span>
                 {% if item.is_dir %}
-                    <a href="{{ url_for('explorer.explorer', path=item.path) }}" style="flex: 1;">
+                    <a href="{{ url_for('explorer.explorer', path=item.path) }}" class="file-name">
                         {{ item.name }}
                     </a>
                 {% else %}
-                    <span style="flex: 1;">{{ item.name }}</span>
+                    <span class="file-name">{{ item.name }}</span>
                 {% endif %}
             </div>
-            
-            <!-- Lien de téléchargement -->
-            {% if not item.is_dir %}
-            <a href="{{ url_for('download_file', path=item.path) }}" title="Télécharger" class="download-icon">📥</a>
-            {% endif %}
+            <div class="file-meta">
+                <span class="file-size">{{ item.size_display }}</span>
+                <span class="file-mtime">{{ item.mtime_display }}</span>
+                {% if not item.is_dir %}
+                <a href="{{ url_for('explorer.download_file', path=item.path) }}" title="Télécharger {{ item.name }}" aria-label="Télécharger {{ item.name }}" class="download-icon">📥</a>
+                {% else %}
+                <span class="download-placeholder" aria-hidden="true"></span>
+                {% endif %}
+            </div>
         </div>
         {% endfor %}
 
-        {% if not files and not parent_path %}
-        <div style="text-align: center; color: #999; padding: 40px;">Ce dossier est vide.</div>
+        {% if not files and not root_missing %}
+        <div class="empty-state">Ce dossier est vide.</div>
         {% endif %}
     </div>
 </div>
+{% endblock %}
 
+{% block scripts %}
 <script>
-// Affiche le nom du fichier sélectionné
-document.getElementById('file-upload').addEventListener('change', function() {
-    var fileName = this.files[0] ? this.files[0].name : 'Aucun fichier sélectionné';
-    document.getElementById('file-name-display').innerText = fileName;
-});
+const fileInput = document.getElementById('file-upload');
+if (fileInput) {
+    const nameDisplay = document.getElementById('file-name-display');
+    const submitBtn = document.getElementById('upload-submit');
+    fileInput.addEventListener('change', function () {
+        const selected = this.files && this.files[0];
+        nameDisplay.textContent = selected ? selected.name : 'Aucun fichier sélectionné';
+        if (submitBtn) {
+            submitBtn.disabled = !selected;
+        }
+    });
+}
 </script>
 {% endblock %}

@@ -1,71 +1,148 @@
 {% extends "base_v2.html" %}
 
+{% block title %}Domotique - Home Dashboard{% endblock %}
+
 {% block content %}
 <h2>Appareils Domotiques détectés</h2>
-<div id="domotique-list" class="glass" style="margin-bottom:30px;">
-    <button class="btn" onclick="scanDomotique()">Scanner le réseau (Ping)</button>
-    <button class="btn btn-green" onclick="scanHomeAssistant()">Lister via Home Assistant</button>
-    <div id="scan-status" style="margin:15px 0;color:#888;"></div>
-    <table style="width:100%;margin-top:20px;">
-        <thead>
-            <tr><th>IP</th><th>Nom d'hôte</th><th>État</th><th>Type/Classe</th></tr>
-        </thead>
-        <tbody id="devices-tbody">
-            <tr><td colspan="4" style="text-align:center;color:#aaa;">Aucun scan effectué.</td></tr>
-        </tbody>
-    </table>
+<div id="domotique-list" class="glass" style="margin-bottom: 30px;">
+    <div class="domotique-actions">
+        <button type="button" id="btn-scan-lan" class="btn" onclick="scanDomotique()">Scanner le réseau (Ping)</button>
+        <button type="button" id="btn-scan-ha" class="btn btn-green" onclick="scanHomeAssistant()">Lister via Home Assistant</button>
+    </div>
+    <div id="scan-status" class="scan-status" role="status" aria-live="polite"></div>
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>IP</th>
+                    <th>Nom d'hôte / Entité</th>
+                    <th>État</th>
+                    <th>Type / Classe</th>
+                </tr>
+            </thead>
+            <tbody id="devices-tbody">
+                <tr><td colspan="4" class="empty-table-cell">Aucun scan effectué.</td></tr>
+            </tbody>
+        </table>
+    </div>
 </div>
+{% endblock %}
+
+{% block scripts %}
 <script>
-function scanDomotique() {
-    document.getElementById('scan-status').innerText = 'Scan réseau en cours...';
-    fetch('/api/domotique/scan')
-        .then(r => r.json())
-        .then(data => {
-            const tbody = document.getElementById('devices-tbody');
-            if(data.devices && data.devices.length) {
-                tbody.innerHTML = data.devices.map(d => `
-                    <tr>
-                        <td>${d.ip}</td>
-                        <td>${d.hostname || '<em>(inconnu)</em>'}</td>
-                        <td>${d.state}</td>
-                        <td><em>-</em></td>
-                    </tr>
-                `).join('');
-                document.getElementById('scan-status').innerText = `${data.count} appareil(s) détecté(s) par scan réseau.`;
-            } else {
-                tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:#aaa;">Aucun appareil détecté.</td></tr>';
-                document.getElementById('scan-status').innerText = 'Aucun appareil détecté.';
-            }
-        })
-        .catch(e => {
-            document.getElementById('scan-status').innerText = 'Erreur lors du scan : ' + e;
-        });
+function setScanButtonsDisabled(disabled) {
+    document.getElementById('btn-scan-lan').disabled = disabled;
+    document.getElementById('btn-scan-ha').disabled = disabled;
 }
 
-function scanHomeAssistant() {
-    document.getElementById('scan-status').innerText = 'Lecture Home Assistant...';
-    fetch('/api/domotique/ha_devices')
-        .then(r => r.json())
-        .then(data => {
-            const tbody = document.getElementById('devices-tbody');
-            if(data.devices && data.devices.length) {
-                tbody.innerHTML = data.devices.map(d => `
-                    <tr>
-                        <td>${d.attributes && d.attributes.ip ? d.attributes.ip : '<em>(?)</em>'}</td>
-                        <td>${d.attributes && d.attributes.friendly_name ? d.attributes.friendly_name : d.entity_id}</td>
-                        <td>${d.state}</td>
-                        <td>${d.entity_id.split('.')[0]}</td>
-                    </tr>
-                `).join('');
-                document.getElementById('scan-status').innerText = `${data.count} entité(s) détectée(s) via Home Assistant.`;
-            } else {
-                tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:#aaa;">Aucune entité détectée.</td></tr>';
-                document.getElementById('scan-status').innerText = 'Aucune entité détectée.';
-            }
-        })
-        .catch(e => {
-            document.getElementById('scan-status').innerText = 'Erreur Home Assistant : ' + e;
-        });
+function setStatus(message, isError = false) {
+    const statusEl = document.getElementById('scan-status');
+    statusEl.textContent = message;
+    statusEl.className = isError ? 'scan-status status-error' : 'scan-status';
+}
+
+function renderEmptyRow(message) {
+    const tbody = document.getElementById('devices-tbody');
+    const tr = document.createElement('tr');
+    const td = document.createElement('td');
+    td.colSpan = 4;
+    td.className = 'empty-table-cell';
+    td.textContent = message;
+    tr.appendChild(td);
+    tbody.replaceChildren(tr);
+}
+
+function createTextCell(value, fallbackEm) {
+    const td = document.createElement('td');
+    if (value !== undefined && value !== null && String(value).trim() !== '') {
+        td.textContent = String(value);
+    } else {
+        const em = document.createElement('em');
+        em.textContent = fallbackEm;
+        td.appendChild(em);
+    }
+    return td;
+}
+
+async function fetchJsonSafe(url) {
+    const response = await fetch(url, { credentials: 'same-origin' });
+    let payload = null;
+    try {
+        payload = await response.json();
+    } catch {
+        payload = null;
+    }
+    if (!response.ok) {
+        const msg = (payload && payload.error) ? payload.error : `Erreur serveur (HTTP ${response.status}).`;
+        throw new Error(msg);
+    }
+    if (payload && payload.error) {
+        throw new Error(payload.error);
+    }
+    return payload;
+}
+
+async function scanDomotique() {
+    setScanButtonsDisabled(true);
+    setStatus('Scan réseau en cours...');
+    try {
+        const data = await fetchJsonSafe('/api/domotique/scan');
+        const tbody = document.getElementById('devices-tbody');
+        if (data.devices && data.devices.length) {
+            const fragment = document.createDocumentFragment();
+            data.devices.forEach((device) => {
+                const tr = document.createElement('tr');
+                tr.appendChild(createTextCell(device.ip, '(?)'));
+                tr.appendChild(createTextCell(device.hostname, '(inconnu)'));
+                tr.appendChild(createTextCell(device.state, '-'));
+                tr.appendChild(createTextCell('', '-'));
+                fragment.appendChild(tr);
+            });
+            tbody.replaceChildren(fragment);
+            setStatus(`${data.count} appareil(s) détecté(s) par scan réseau.`);
+        } else {
+            renderEmptyRow('Aucun appareil détecté.');
+            setStatus('Aucun appareil détecté.');
+        }
+    } catch (err) {
+        renderEmptyRow('Échec du scan réseau.');
+        setStatus(`Erreur lors du scan : ${err.message}`, true);
+    } finally {
+        setScanButtonsDisabled(false);
+    }
+}
+
+async function scanHomeAssistant() {
+    setScanButtonsDisabled(true);
+    setStatus('Lecture Home Assistant...');
+    try {
+        const data = await fetchJsonSafe('/api/domotique/ha_devices');
+        const tbody = document.getElementById('devices-tbody');
+        if (data.devices && data.devices.length) {
+            const fragment = document.createDocumentFragment();
+            data.devices.forEach((device) => {
+                const attrs = (device.attributes && typeof device.attributes === 'object') ? device.attributes : {};
+                const entityId = typeof device.entity_id === 'string' ? device.entity_id : '';
+                const domain = entityId.includes('.') ? entityId.split('.')[0] : '-';
+                const tr = document.createElement('tr');
+                tr.appendChild(createTextCell(attrs.ip, '(?)'));
+                tr.appendChild(createTextCell(attrs.friendly_name || entityId, '(inconnu)'));
+                tr.appendChild(createTextCell(device.state, '-'));
+                tr.appendChild(createTextCell(domain, '-'));
+                fragment.appendChild(tr);
+            });
+            tbody.replaceChildren(fragment);
+            setStatus(`${data.count} entité(s) détectée(s) via Home Assistant.`);
+        } else {
+            renderEmptyRow('Aucune entité détectée.');
+            setStatus('Aucune entité détectée.');
+        }
+    } catch (err) {
+        renderEmptyRow('Impossible de charger les entités Home Assistant.');
+        setStatus(`Erreur Home Assistant : ${err.message}`, true);
+    } finally {
+        setScanButtonsDisabled(false);
+    }
 }
 </script>
 {% endblock %}

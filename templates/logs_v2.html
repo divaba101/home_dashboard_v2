@@ -1,5 +1,7 @@
 {% extends "base_v2.html" %}
 
+{% block title %}IA Doctor - Home Dashboard{% endblock %}
+
 {% block content %}
 <h2>IA Doctor</h2>
 
@@ -7,75 +9,126 @@
     <!-- Colonne de gauche : Logs -->
     <div class="glass">
         <form method="post" class="log-form">
-            <input type="text" name="file_path" value="{{ file_path }}" class="log-input">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input
+                type="text"
+                name="file_path"
+                value="{{ file_path }}"
+                list="available-logs"
+                class="log-input"
+                aria-label="Chemin du fichier de log"
+            >
+            {% if available_logs %}
+            <datalist id="available-logs">
+                {% for log_file in available_logs %}
+                <option value="{{ log_file }}"></option>
+                {% endfor %}
+            </datalist>
+            {% endif %}
+            <select name="lines" class="log-lines-select" aria-label="Nombre de lignes">
+                {% for count in [50, 100, 200, 500] %}
+                <option value="{{ count }}"{{ ' selected' if line_count == count else '' }}>{{ count }} lignes</option>
+                {% endfor %}
+            </select>
             <button type="submit" class="btn">Lire</button>
         </form>
-        
+
         {% if error %}
-        <div style="color: #ff3b30; background: rgba(255, 59, 48, 0.1); padding: 15px; border-radius: 12px; margin-bottom: 15px;">{{ error }}</div>
+        <div class="flash-message error" role="alert">{{ error }}</div>
         {% endif %}
-        
-        <div id="logContent">
-            {%- for line in lines -%}{{ line }}{%- endfor -%}
-        </div>
+
+        <div id="logContent">{%- for line in lines -%}{{ line }}{%- endfor -%}</div>
     </div>
 
     <!-- Colonne de droite : IA -->
     <div style="display: flex; flex-direction: column; gap: 20px;">
         <div class="glass">
             <h3 style="margin-top: 0;">Diagnostic IA</h3>
-            <p style="font-size: 13px; color: #666; margin-bottom: 20px;">L'IA analyse les dernières lignes pour détecter des erreurs.</p>
-            <button id="aiBtn" onclick="analyzeLogs()" class="btn btn-green" style="width: 100%;">Lancer l'analyse</button>
+            <p class="muted-text" style="font-size: 13px; margin-bottom: 20px;">
+                L'IA locale (Ollama) analyse les {{ line_count }} dernières lignes chargées pour identifier les erreurs.
+            </p>
+            <button id="aiBtn" type="button" onclick="analyzeLogs()" class="btn btn-green" style="width: 100%;">Lancer l'analyse</button>
         </div>
 
         <div id="aiResponseBox" class="glass ai-box" style="display: none;">
             <h4 style="margin-top: 0; font-size: 14px; text-transform: uppercase; color: #8e8e93;">Réponse de l'IA</h4>
-            <div id="aiResult" class="ai-response"></div>
+            <div id="aiResult" class="ai-response" aria-live="polite"></div>
         </div>
     </div>
 </div>
+{% endblock %}
 
+{% block scripts %}
+<script src="{{ url_for('static', filename='vendor/socket.io.min.js') }}"></script>
+<script src="{{ url_for('static', filename='vendor/marked.min.js') }}"></script>
+<script src="{{ url_for('static', filename='vendor/purify.min.js') }}"></script>
 <script>
-// On s'assure que la connexion socket est établie
 const socket = io();
+let aiBuffer = '';
+let isAnalyzing = false;
 
-async function analyzeLogs() {
+function setAnalyzingState(active, label) {
     const btn = document.getElementById('aiBtn');
-    const resBox = document.getElementById('aiResponseBox');
-    const resDiv = document.getElementById('aiResult');
-    const logs = document.getElementById('logContent').innerText;
-
-    btn.innerText = "Analyse en cours...";
-    btn.disabled = true;
-    resBox.style.display = "block";
-    // On vide la réponse précédente
-    resDiv.innerHTML = "<em>L'IA réfléchit...</em>";
-
-    // On envoie la demande d'analyse via WebSocket
-    socket.emit('analyze_logs', { logs: logs, sid: socket.id });
+    isAnalyzing = active;
+    btn.disabled = active;
+    btn.textContent = label;
 }
 
-// Écouteur pour les morceaux de la réponse de l'IA
-socket.on('ai_chunk', function(data) {
-    const resDiv = document.getElementById('aiResult');
-    const chunk = data.chunk;
-
-    // Si c'est le premier morceau, on remplace le message "L'IA réfléchit..."
-    if (resDiv.innerHTML === "<em>L'IA réfléchit...</em>") {
-        resDiv.innerHTML = "";
+function renderSafeMarkdown(container, markdownText) {
+    if (window.marked && window.DOMPurify) {
+        const rawHtml = window.marked.parse(markdownText, { breaks: true, gfm: true });
+        container.innerHTML = window.DOMPurify.sanitize(rawHtml, {
+            USE_PROFILES: { html: true }
+        });
+    } else {
+        container.textContent = markdownText;
     }
-    
-    // On ajoute le nouveau morceau à la réponse existante
-    // On remplace les sauts de ligne par des balises <br> pour l'affichage HTML
-    resDiv.innerHTML += chunk.replace(/\n/g, '<br>');
+}
+
+function analyzeLogs() {
+    const resBox = document.getElementById('aiResponseBox');
+    const resDiv = document.getElementById('aiResult');
+    const logs = document.getElementById('logContent').textContent || '';
+
+    resBox.style.display = 'block';
+    if (!logs.trim()) {
+        resDiv.textContent = 'Aucun log chargé à analyser.';
+        return;
+    }
+    if (!socket.connected) {
+        resDiv.textContent = 'Connexion WebSocket indisponible. Rechargez la page puis réessayez.';
+        return;
+    }
+
+    aiBuffer = '';
+    const waiting = document.createElement('em');
+    waiting.textContent = "L'IA réfléchit...";
+    resDiv.replaceChildren(waiting);
+
+    setAnalyzingState(true, 'Analyse en cours...');
+    socket.emit('analyze_logs', { logs: logs });
+}
+
+socket.on('ai_chunk', (data) => {
+    if (!data || typeof data.chunk !== 'string') return;
+    const resDiv = document.getElementById('aiResult');
+    aiBuffer += data.chunk;
+    renderSafeMarkdown(resDiv, aiBuffer);
 });
 
-// Écouteur pour la fin du flux
-socket.on('ai_stream_end', function() {
-    const btn = document.getElementById('aiBtn');
-    btn.innerText = "Relancer une analyse";
-    btn.disabled = false;
+socket.on('ai_stream_end', () => {
+    setAnalyzingState(false, 'Relancer une analyse');
 });
+
+function handleSocketInterrupt(message) {
+    if (!isAnalyzing) return;
+    const resDiv = document.getElementById('aiResult');
+    aiBuffer += `\n\n**Connexion interrompue :** ${message}`;
+    renderSafeMarkdown(resDiv, aiBuffer);
+    setAnalyzingState(false, 'Relancer une analyse');
+}
+
+socket.on('disconnect', () => handleSocketInterrupt('la session WebSocket a été fermée.'));
+socket.on('connect_error', () => handleSocketInterrupt('impossible de joindre le serveur.'));
 </script>
-
 {% endblock %}
