@@ -1,5 +1,7 @@
 {% extends "base_v2.html" %}
 
+{% block title %}Dashboard - Home Dashboard{% endblock %}
+
 {% block content %}
 <h2>Tableau de Bord</h2>
 
@@ -8,24 +10,27 @@
         {% for id in ['cpu', 'ram', 'disk'] %}
         <div class="stat-donut">
             <div class="donut-wrapper">
-                <canvas id="{{id}}Donut"></canvas>
-                <div class="donut-text" id="{{id}}-text">--%</div>
+                <canvas id="{{ id }}Donut"></canvas>
+                <div class="donut-text" id="{{ id }}-text">--%</div>
             </div>
-            <div class="stat-label">{{id|upper}}</div>
+            <div class="stat-label">{{ id|upper }}</div>
         </div>
         {% endfor %}
     </div>
 </div>
 
 <h3 style="margin-top: 40px;">Services Actifs</h3>
-<div id="service-grid" class="grid grid-autofill">
-    <!-- Les services seront injectés ici par JavaScript -->
+<div id="service-grid" class="grid grid-autofill" aria-live="polite">
+    <div class="glass service-card muted-text">Chargement des services...</div>
 </div>
+{% endblock %}
 
+{% block scripts %}
+<script src="{{ url_for('static', filename='vendor/socket.io.min.js') }}"></script>
+<script src="{{ url_for('static', filename='vendor/chart.umd.min.js') }}"></script>
 <script>
     const socket = io();
-    
-    // Fonction pour créer un graphique en donut
+
     const createDonut = (id, color) => new Chart(document.getElementById(id), {
         type: 'doughnut',
         data: {
@@ -43,53 +48,109 @@
         }
     });
 
-    // Initialisation des graphiques
     const charts = {
         cpu: createDonut('cpuDonut', '#007aff'),
         ram: createDonut('ramDonut', '#34c759'),
         disk: createDonut('diskDonut', '#ff9500')
     };
-    
-    // Mise à jour des graphiques via WebSocket
-    socket.on('sys_stats', data => {
-        ['cpu', 'ram', 'disk'].forEach(key => {
-            charts[key].data.datasets[0].data = [data[key], 100 - data[key]];
+
+    socket.on('sys_stats', (data) => {
+        if (!data || typeof data !== 'object') return;
+        ['cpu', 'ram', 'disk'].forEach((key) => {
+            const val = Number(data[key]);
+            if (Number.isNaN(val)) return;
+            const clamped = Math.max(0, Math.min(100, val));
+            charts[key].data.datasets[0].data = [clamped, 100 - clamped];
             charts[key].update();
-            document.getElementById(`${key}-text`).innerText = data[key] + '%';
+            document.getElementById(`${key}-text`).textContent = `${clamped}%`;
         });
     });
 
-    // Fonction pour détecter si on est en accès externe (domaine différent de localhost/127.0.0.1)
     function isExternalAccess() {
         const host = window.location.hostname;
-        return host !== 'localhost' && host !== '127.0.0.1';
+        return host !== 'localhost' && host !== '127.0.0.1' && host !== '::1';
     }
 
-    // Fonction pour mettre à jour les services via API
+    function isSafeHttpUrl(url) {
+        if (typeof url !== 'string') return false;
+        try {
+            const parsed = new URL(url, window.location.origin);
+            return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+        } catch {
+            return false;
+        }
+    }
+
+    function renderMessageCard(grid, text, isError = false) {
+        grid.replaceChildren();
+        const card = document.createElement('div');
+        card.className = isError ? 'glass service-card status-error' : 'glass service-card muted-text';
+        card.textContent = text;
+        grid.appendChild(card);
+    }
+
     function updateServices() {
-        // On ajoute le paramètre ?external=1 si accès externe
+        const grid = document.getElementById('service-grid');
         const url = isExternalAccess() ? '/api/services?external=1' : '/api/services';
-        fetch(url)
-            .then(response => response.json())
-            .then(data => {
-                const grid = document.getElementById('service-grid');
-                grid.innerHTML = data.map(service => {
-                    // Si accès externe et url contient '127.0.0.1', bouton inactif
-                    const isInactive = isExternalAccess() && service.url.includes('127.0.0.1');
-                    return `
-                        <div class="glass service-card">
-                            <div class="service-title">${service.title}</div>
-                            <div class="service-port">Port ${service.port}</div>
-                            <a href="${isInactive ? '#' : service.url}" target="_blank" class="btn${isInactive ? ' btn-inactive' : ''}" ${isInactive ? 'tabindex="-1" aria-disabled="true" style="pointer-events:none;opacity:0.5;"' : ''}>Ouvrir</a>
-                        </div>
-                    `;
-                }).join('');
+        fetch(url, { credentials: 'same-origin' })
+            .then((response) => {
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}`);
+                }
+                return response.json();
             })
-            .catch(error => console.error("Erreur de mise à jour des services:", error));
+            .then((data) => {
+                if (!Array.isArray(data) || data.length === 0) {
+                    renderMessageCard(grid, 'Aucun service actif détecté.');
+                    return;
+                }
+
+                const fragment = document.createDocumentFragment();
+                const external = isExternalAccess();
+
+                data.forEach((service) => {
+                    const card = document.createElement('div');
+                    card.className = 'glass service-card';
+
+                    const titleEl = document.createElement('div');
+                    titleEl.className = 'service-title';
+                    titleEl.textContent = String(service.title || 'Service');
+
+                    const portEl = document.createElement('div');
+                    portEl.className = 'service-port';
+                    portEl.textContent = `Port ${service.port}`;
+
+                    const safeUrl = isSafeHttpUrl(service.url) ? service.url : null;
+                    const isInactive = !safeUrl || (external && safeUrl.includes('127.0.0.1'));
+
+                    const link = document.createElement('a');
+                    link.textContent = 'Ouvrir';
+                    if (isInactive) {
+                        link.href = '#';
+                        link.className = 'btn btn-inactive';
+                        link.setAttribute('tabindex', '-1');
+                        link.setAttribute('aria-disabled', 'true');
+                    } else {
+                        link.href = safeUrl;
+                        link.target = '_blank';
+                        link.rel = 'noopener noreferrer';
+                        link.className = 'btn';
+                    }
+
+                    card.appendChild(titleEl);
+                    card.appendChild(portEl);
+                    card.appendChild(link);
+                    fragment.appendChild(card);
+                });
+
+                grid.replaceChildren(fragment);
+            })
+            .catch(() => {
+                renderMessageCard(grid, 'Impossible de récupérer la liste des services.', true);
+            });
     }
 
-    // Premier appel et intervalle
     updateServices();
-    setInterval(updateServices, 15000); // Mettre à jour toutes les 15 secondes
+    setInterval(updateServices, 15000);
 </script>
 {% endblock %}

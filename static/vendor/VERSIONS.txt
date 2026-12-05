@@ -1,0 +1,10 @@
+# Vendored frontend assets for offline / LAN-only operation
+# Downloaded from https://registry.npmjs.org/
+
+socket.io.min.js  socket.io-client@4.8.1  license=MIT  source=package/dist/socket.io.min.js  bytes=46831  sha256=b0e735814f8dcfecd6cdb8a7ce95a297a7e1e5f2727a29e6f5901801d52fa0c5
+chart.umd.min.js  chart.js@4.4.7  license=MIT  source=package/dist/chart.umd.js  bytes=205615  sha256=2812cb8825fdc57469eb2f7bb055e9429244e599920511ee477e828499b632cb
+xterm.js  xterm@5.3.0  license=MIT  source=package/lib/xterm.js  bytes=283404  sha256=f0aea0f75f48559013ae6643c2479dd737d26da42d5524e6d2b70915ae6523c7
+xterm.css  xterm@5.3.0  license=MIT  source=package/css/xterm.css  bytes=5383  sha256=832f3f2c603b43ad4351ff04970150cc7a873014276db126a6065c6dd81e4872
+xterm-addon-fit.js  xterm-addon-fit@0.8.0  license=MIT  source=package/lib/xterm-addon-fit.js  bytes=1503  sha256=10f3194c5f17c1786fb7d5db865c1ec8539b6736a318063fd38bdaaf7c46848f
+marked.min.js  marked@15.0.6  license=MIT  source=package/marked.min.js  bytes=39249  sha256=8b10a6173d524fc6c97bc9589ba8383e0212d5c0d617e1519e5f4e6a0c9f224f
+purify.min.js  dompurify@3.2.4  license=(MPL-2.0 OR Apache-2.0)  source=package/dist/purify.min.js  bytes=22216  sha256=8eb41b658831fab175fad9bcd00fcb2d84e0ed3a25a55053d4ecd4444b8b43a0

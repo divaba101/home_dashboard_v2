@@ -1,47 +1,79 @@
 {% extends "base_v2.html" %}
 
-{% block content %}
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/xterm@5.1.0/css/xterm.css">
-<script src="https://cdn.jsdelivr.net/npm/xterm@5.1.0/lib/xterm.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/xterm-addon-fit@0.7.0/lib/xterm-addon-fit.js"></script>
+{% block title %}Terminal - Home Dashboard{% endblock %}
 
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='vendor/xterm.css') }}">
+{% endblock %}
+
+{% block content %}
 <h2>Terminal Interactif</h2>
 <div class="terminal-wrapper">
     <div id="terminal" style="height: 60vh;"></div>
 </div>
+{% endblock %}
 
+{% block scripts %}
+<script src="{{ url_for('static', filename='vendor/socket.io.min.js') }}"></script>
+<script src="{{ url_for('static', filename='vendor/xterm.js') }}"></script>
+<script src="{{ url_for('static', filename='vendor/xterm-addon-fit.js') }}"></script>
 <script>
     const term = new Terminal({
         cursorBlink: true,
         fontSize: 14,
-        fontFamily: "'SF Mono', monospace",
+        fontFamily: "'SF Mono', 'Fira Code', monospace",
         theme: {
             background: '#000000',
             foreground: '#ffffff',
             cursor: '#ffffff'
         }
     });
-    
-    // Ajout de l'addon pour adapter la taille du terminal au conteneur
+
     const fitAddon = new FitAddon.FitAddon();
     term.loadAddon(fitAddon);
-    
+
     term.open(document.getElementById('terminal'));
-    fitAddon.fit(); // Ajustement initial
-    window.addEventListener('resize', () => fitAddon.fit()); // Ajustement au redimensionnement
+    fitAddon.fit();
 
     const socket = io();
 
-    socket.on('connect', () => {
-        term.write('\r\n\x1b[32m[Connexion établie]\x1b[0m\r\n');
-        socket.emit('t_start', { sid: socket.id });
+    function sendResize() {
+        fitAddon.fit();
+        if (socket.connected) {
+            socket.emit('t_resize', { rows: term.rows, cols: term.cols });
+        }
+    }
+
+    let resizeTimer = null;
+    window.addEventListener('resize', () => {
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(sendResize, 120);
     });
 
-    term.onData(data => socket.emit('t_in', { data, sid: socket.id }));
-    socket.on('t_out', d => term.write(d.data));
+    socket.on('connect', () => {
+        fitAddon.fit();
+        term.write('\r\n\x1b[32m[Connexion établie]\x1b[0m\r\n');
+        socket.emit('t_start', { rows: term.rows, cols: term.cols });
+    });
+
+    term.onData((data) => {
+        if (socket.connected) {
+            socket.emit('t_in', { data: data });
+        }
+    });
+
+    socket.on('t_out', (payload) => {
+        if (payload && typeof payload.data === 'string') {
+            term.write(payload.data);
+        }
+    });
 
     socket.on('disconnect', () => {
         term.write('\r\n\x1b[31m[Connexion perdue]\x1b[0m\r\n');
+    });
+
+    socket.on('connect_error', () => {
+        term.write('\r\n\x1b[31m[Connexion refusée — reconnectez-vous]\x1b[0m\r\n');
     });
 </script>
 {% endblock %}

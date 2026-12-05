@@ -3,23 +3,34 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Sequoia Dashboard</title>
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <title>{% block title %}Home Dashboard{% endblock %}</title>
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🌲</text></svg>">
     <link rel="stylesheet" href="{{ url_for('static', filename='style_v2.css') }}">
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.4.1/socket.io.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    {% block head %}{% endblock %}
 </head>
 <body>
-    <nav class="nav-bar">
-        <div class="nav-title">🌲 Sequoia</div>
-        <button class="nav-toggle" aria-label="Menu" onclick="toggleNav()">☰</button>
+    <nav class="nav-bar" aria-label="Navigation principale">
+        <div class="nav-title">🌲 Home Dashboard</div>
+        <button
+            type="button"
+            class="nav-toggle"
+            id="navToggle"
+            aria-label="Menu"
+            aria-controls="navLinks"
+            aria-expanded="false"
+            onclick="toggleNav()"
+        >☰</button>
         <div class="nav-links" id="navLinks">
-            <a href="{{ url_for('index') }}" class="nav-link">Dashboard</a>
-            <a href="{{ url_for('explorer') }}" class="nav-link">Fichiers</a>
-            <a href="{{ url_for('logs') }}" class="nav-link">IA Doctor</a>
-            <a href="{{ url_for('terminal') }}" class="nav-link">Terminal</a>
-            <a href="{{ url_for('domotique_devices') }}" class="nav-link">Domotique</a>
-            <a href="{{ url_for('logout') }}" class="nav-link" style="margin-left: 20px;">Déconnexion</a>
+            <a href="{{ url_for('index') }}" class="nav-link{{ ' active' if request.endpoint == 'index' else '' }}">Dashboard</a>
+            <a href="{{ url_for('explorer.explorer') }}" class="nav-link{{ ' active' if request.endpoint and request.endpoint.startswith('explorer.') else '' }}">Fichiers</a>
+            <a href="{{ url_for('logs') }}" class="nav-link{{ ' active' if request.endpoint == 'logs' else '' }}">IA Doctor</a>
+            <a href="{{ url_for('terminal') }}" class="nav-link{{ ' active' if request.endpoint == 'terminal' else '' }}">Terminal</a>
+            <a href="{{ url_for('domotique.domotique_page') }}" class="nav-link{{ ' active' if request.endpoint and request.endpoint.startswith('domotique.') else '' }}">Domotique</a>
+            <form action="{{ url_for('logout') }}" method="post" class="nav-logout-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="nav-link nav-logout-btn">Déconnexion</button>
+            </form>
         </div>
     </nav>
     <main class="container">
@@ -28,8 +39,13 @@
     <script>
     function toggleNav() {
         const nav = document.getElementById('navLinks');
-        nav.classList.toggle('open');
+        const btn = document.getElementById('navToggle');
+        const isOpen = nav.classList.toggle('open');
+        if (btn) {
+            btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+        }
     }
     </script>
+    {% block scripts %}{% endblock %}
 </body>
 </html>

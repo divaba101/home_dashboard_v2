@@ -4,6 +4,8 @@
     --text-color: #1d1d1f;
     --accent-color: #007aff;
     --green-color: #34c759;
+    --warning-color: #b26a00;
+    --error-color: #dc3545;
     --gray-color: #8e8e93;
     --border-color: rgba(0, 0, 0, 0.1);
     --font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
@@ -30,6 +32,15 @@ a:hover {
     opacity: 0.7;
 }
 
+.muted-text {
+    color: #666;
+}
+
+.status-error {
+    color: var(--error-color) !important;
+    font-weight: 500;
+}
+
 /* --- Barre de Navigation --- */
 .nav-bar {
     position: fixed;
@@ -40,7 +51,7 @@ a:hover {
     display: flex;
     align-items: center;
     padding: 0 25px;
-    background: rgba(255, 255, 255, 0.7);
+    background: rgba(255, 255, 255, 0.75);
     backdrop-filter: blur(15px);
     -webkit-backdrop-filter: blur(15px);
     border-bottom: 1px solid var(--border-color);
@@ -53,18 +64,42 @@ a:hover {
     margin-right: auto;
 }
 
+.nav-links {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
 .nav-link {
     font-weight: 500;
     font-size: 15px;
     color: var(--text-color);
     padding: 8px 15px;
     border-radius: 8px;
-    transition: background-color 0.2s;
+    transition: background-color 0.2s, color 0.2s;
 }
 
 .nav-link:hover {
     background-color: rgba(0, 0, 0, 0.05);
     opacity: 1;
+}
+
+.nav-link.active {
+    background-color: rgba(0, 122, 255, 0.12);
+    color: var(--accent-color);
+    font-weight: 600;
+}
+
+.nav-logout-form {
+    display: inline-flex;
+    margin: 0 0 0 16px;
+}
+
+.nav-logout-btn {
+    background: none;
+    border: none;
+    font-family: inherit;
+    cursor: pointer;
 }
 
 .nav-toggle {
@@ -103,12 +138,17 @@ a:hover {
     font-size: 14px;
     cursor: pointer;
     text-align: center;
-    transition: transform 0.2s;
+    transition: transform 0.2s, opacity 0.2s;
 }
-.btn:hover {
+.btn:hover:not(:disabled) {
     transform: scale(1.03);
     opacity: 1;
     color: #fff;
+}
+.btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+    transform: none;
 }
 .btn-green {
     background-color: var(--green-color);
@@ -133,10 +173,9 @@ a:hover {
 .grid-autofill { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
 .grid-logs { grid-template-columns: 1fr 380px; }
 
-
 /* --- Styles Spécifiques aux Pages --- */
 
-/* index.html */
+/* index_v2.html */
 .stat-donut {
     text-align: center;
 }
@@ -165,6 +204,7 @@ a:hover {
 }
 .service-title {
     font-weight: 600;
+    word-break: break-word;
 }
 .service-port {
     font-size: 11px;
@@ -172,13 +212,44 @@ a:hover {
     margin-bottom: 15px;
 }
 
-/* explorer.html */
+/* explorer_v2.html */
+.upload-form-container {
+    padding: 15px 25px;
+    margin-bottom: 20px;
+}
+.upload-form-container form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+}
+.upload-form-container input[type="file"] {
+    display: none;
+}
+.upload-form-container .btn {
+    padding: 8px 15px;
+    font-size: 13px;
+}
+.file-name-display {
+    font-size: 13px;
+    color: var(--gray-color);
+    margin-right: auto;
+    word-break: break-all;
+}
+.overwrite-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    color: #555;
+    cursor: pointer;
+}
 .explorer-header {
     display: flex;
     justify-content: space-between;
     align-items: center;
     margin-bottom: 20px;
-    background: rgba(0,0,0,0.03);
+    background: rgba(0, 0, 0, 0.03);
     padding: 12px 15px;
     border-radius: 12px;
 }
@@ -192,38 +263,97 @@ a:hover {
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 12px;
     padding: 14px;
     border-bottom: 1px solid var(--border-color);
     transition: background-color 0.2s;
 }
 .file-item:hover {
-    background-color: rgba(0,0,0,0.02);
+    background-color: rgba(0, 0, 0, 0.02);
 }
 .file-info {
     display: flex;
     align-items: center;
     gap: 15px;
     flex: 1;
+    min-width: 0;
 }
-.file-icon { font-size: 22px; }
+.file-name {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.file-meta {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    font-size: 12px;
+    color: var(--gray-color);
+    white-space: nowrap;
+}
+.file-size {
+    min-width: 68px;
+    text-align: right;
+}
+.file-mtime {
+    min-width: 112px;
+    text-align: right;
+}
+.file-icon {
+    font-size: 22px;
+}
 .download-icon {
     font-size: 18px;
-    opacity: 0.6;
+    opacity: 0.7;
+    width: 24px;
+    text-align: center;
 }
-.download-icon:hover { opacity: 1; }
+.download-icon:hover {
+    opacity: 1;
+}
+.download-placeholder {
+    display: inline-block;
+    width: 24px;
+}
+.up-link-item {
+    background-color: rgba(0, 0, 0, 0.02);
+}
+.up-link-item .file-info {
+    font-weight: 600;
+    color: var(--gray-color);
+    text-decoration: none;
+    display: flex;
+    align-items: center;
+    width: 100%;
+}
+.empty-state {
+    text-align: center;
+    color: #888;
+    padding: 40px;
+}
 
-/* logs.html */
+/* logs_v2.html */
 .log-form {
     display: flex;
+    flex-wrap: wrap;
     gap: 10px;
     margin-bottom: 15px;
 }
 .log-input {
     flex: 1;
+    min-width: 180px;
     padding: 12px;
     border-radius: 12px;
     border: 1px solid var(--border-color);
     font-family: 'SF Mono', monospace;
+    font-size: 13px;
+}
+.log-lines-select {
+    padding: 10px 12px;
+    border-radius: 12px;
+    border: 1px solid var(--border-color);
+    background: #fff;
     font-size: 13px;
 }
 #logContent {
@@ -237,6 +367,7 @@ a:hover {
     font-size: 12px;
     line-height: 1.6;
     white-space: pre-wrap;
+    word-break: break-word;
 }
 .ai-box {
     border-left: 4px solid var(--green-color);
@@ -244,9 +375,60 @@ a:hover {
 .ai-response {
     font-size: 14px;
     line-height: 1.6;
+    overflow-wrap: anywhere;
+}
+.ai-response pre {
+    background: #1d1d1f;
+    color: #f5f5f7;
+    padding: 12px;
+    border-radius: 10px;
+    overflow-x: auto;
+    font-size: 12px;
+}
+.ai-response code {
+    font-family: 'SF Mono', monospace;
+    background: rgba(0, 0, 0, 0.06);
+    padding: 2px 5px;
+    border-radius: 4px;
+    font-size: 12.5px;
+}
+.ai-response pre code {
+    background: transparent;
+    padding: 0;
 }
 
-/* terminal.html */
+/* domotique_v2.html */
+.domotique-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+.scan-status {
+    margin: 15px 0;
+    color: #666;
+    min-height: 20px;
+}
+.table-responsive {
+    overflow-x: auto;
+}
+.data-table {
+    width: 100%;
+    margin-top: 10px;
+    border-collapse: collapse;
+    text-align: left;
+}
+.data-table th,
+.data-table td {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border-color);
+}
+.empty-table-cell {
+    text-align: center;
+    color: #888;
+    padding: 20px;
+}
+
+/* terminal_v2.html */
 .terminal-wrapper {
     background: #000;
     padding: 15px;
@@ -258,6 +440,11 @@ a:hover {
     max-width: 400px;
     margin: 10vh auto;
     text-align: center;
+}
+.login-subtitle {
+    font-size: 13px;
+    color: var(--gray-color);
+    margin: -8px 0 20px;
 }
 .login-form {
     display: flex;
@@ -276,49 +463,6 @@ a:hover {
     font-weight: 500;
     margin-top: 15px;
 }
-/* --- Version 3.0 --- */
-/* Ajout des styles pour l'upload et les messages flash */
-
-/* --- Styles pour l'Explorateur v3 --- */
-
-/* Conteneur du formulaire d'upload */
-.upload-form-container {
-    padding: 15px 25px;
-    margin-bottom: 20px;
-}
-
-.upload-form-container form {
-    display: flex;
-    align-items: center;
-    gap: 15px;
-}
-/* On cache le vrai input[type=file] */
-.upload-form-container input[type="file"] {
-    display: none;
-}
-/* On style le label comme un bouton */
-.upload-form-container .btn {
-    padding: 8px 15px;
-    font-size: 13px;
-    cursor: pointer; /* Ajout pour indiquer que c'est cliquable */
-}
-.upload-form-container span {
-    font-size: 13px;
-    color: var(--gray-color);
-}
-
-/* Lien pour remonter */
-.up-link-item {
-    background-color: rgba(0,0,0,0.02);
-}
-.up-link-item .file-info {
-    font-weight: 600;
-    color: var(--gray-color);
-    text-decoration: none;
-    display: flex;
-    align-items: center;
-    width: 100%;
-}
 
 /* Messages Flash */
 .flash-message {
@@ -326,147 +470,164 @@ a:hover {
     margin-bottom: 20px;
     border-radius: 12px;
     font-weight: 500;
+    background-color: rgba(0, 122, 255, 0.1);
+    color: #0051a8;
 }
 .flash-message.success {
-    background-color: rgba(52, 199, 89, 0.15); /* Vert */
-    color: #28a745;
+    background-color: rgba(52, 199, 89, 0.15);
+    color: #1e7e34;
 }
 .flash-message.error {
-    background-color: rgba(255, 59, 48, 0.15); /* Rouge */
-    color: #dc3545;
+    background-color: rgba(255, 59, 48, 0.15);
+    color: var(--error-color);
+}
+.flash-message.warning {
+    background-color: rgba(255, 149, 0, 0.16);
+    color: var(--warning-color);
+}
+.flash-message.info,
+.flash-message.message {
+    background-color: rgba(0, 122, 255, 0.12);
+    color: #0051a8;
 }
 
 /* --- Responsive Design --- */
 @media (max-width: 1024px) {
-  .container {
-    max-width: 100%;
-    padding: 0 10px;
-  }
-  .grid-cols-3 {
-    grid-template-columns: 1fr 1fr;
-  }
-  .grid-cols-2 {
-    grid-template-columns: 1fr;
-  }
-  .grid-logs {
-    grid-template-columns: 1fr;
-  }
+    .container {
+        max-width: 100%;
+        padding: 0 10px;
+    }
+    .grid-cols-3 {
+        grid-template-columns: 1fr 1fr;
+    }
+    .grid-cols-2 {
+        grid-template-columns: 1fr;
+    }
+    .grid-logs {
+        grid-template-columns: 1fr;
+    }
 }
 
 @media (max-width: 700px) {
-  .nav-bar {
-    flex-direction: row;
-    flex-wrap: wrap;
-    height: auto;
-    padding: 10px 5px;
-    gap: 8px;
-    justify-content: flex-start;
-    align-items: flex-start;
-  }
-  .nav-title {
-    flex: 1 1 100%;
-    margin-bottom: 6px;
-  }
-  .nav-toggle {
-    display: inline-block;
-  }
-  .nav-links {
-    display: none;
-    flex-direction: column;
-    width: 100%;
-    background: rgba(255,255,255,0.95);
-    border-radius: 0 0 12px 12px;
-    box-shadow: 0 2px 8px rgba(0,0,0,0.04);
-    margin-top: 6px;
-    padding-bottom: 8px;
-  }
-  .nav-links.open {
-    display: flex;
-  }
-  .nav-link {
-    margin-bottom: 4px;
-    flex: 1 1 100%;
-    min-width: 120px;
-    text-align: left;
-    padding: 10px 12px;
-  }
-  .container {
-    margin: 10px auto;
-    padding: 0 4px;
-  }
-  .glass {
-    padding: 12px;
-    border-radius: 12px;
-  }
-  .grid-cols-3, .grid-autofill {
-    grid-template-columns: 1fr;
-  }
-  .grid-logs {
-    grid-template-columns: 1fr;
-  }
-  .donut-wrapper {
-    height: 70px;
-  }
-  .donut-text {
-    font-size: 15px;
-  }
-  .stat-label {
-    font-size: 11px;
-  }
-  .service-card {
-    padding: 10px;
-  }
-  .explorer-header {
-    flex-direction: column;
-    align-items: flex-start;
-    padding: 8px 6px;
-    font-size: 13px;
-  }
-  .file-item {
-    padding: 8px;
-    font-size: 13px;
-  }
-  #logContent {
-    padding: 10px;
-    font-size: 11px;
-    height: 250px;
-  }
-  .ai-response {
-    font-size: 12px;
-  }
-  .terminal-wrapper {
-    padding: 6px;
-    border-radius: 8px;
-  }
-  .login-container {
-    max-width: 98vw;
-    margin: 5vh auto;
-    padding: 0 2vw;
-  }
-  .login-input {
-    padding: 10px;
-    font-size: 14px;
-  }
+    .nav-bar {
+        flex-direction: row;
+        flex-wrap: wrap;
+        height: auto;
+        padding: 10px 12px;
+        gap: 8px;
+        justify-content: space-between;
+        align-items: center;
+    }
+    .nav-title {
+        flex: 0 1 auto;
+        margin-bottom: 0;
+    }
+    .nav-toggle {
+        display: inline-block;
+    }
+    .nav-links {
+        display: none;
+        flex-direction: column;
+        align-items: stretch;
+        width: 100%;
+        background: rgba(255, 255, 255, 0.96);
+        border-radius: 0 0 12px 12px;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+        margin-top: 6px;
+        padding-bottom: 8px;
+    }
+    .nav-links.open {
+        display: flex;
+    }
+    .nav-link {
+        margin-bottom: 2px;
+        text-align: left;
+        padding: 10px 12px;
+    }
+    .nav-logout-form {
+        margin: 4px 0 0;
+        width: 100%;
+    }
+    .nav-logout-btn {
+        width: 100%;
+    }
+    .container {
+        margin: 10px auto;
+        padding: 0 6px;
+    }
+    .glass {
+        padding: 12px;
+        border-radius: 12px;
+    }
+    .grid-cols-3, .grid-autofill {
+        grid-template-columns: 1fr;
+    }
+    .file-mtime {
+        display: none;
+    }
+    .donut-wrapper {
+        height: 70px;
+    }
+    .donut-text {
+        font-size: 15px;
+    }
+    .stat-label {
+        font-size: 11px;
+    }
+    .service-card {
+        padding: 10px;
+    }
+    .explorer-header {
+        flex-direction: column;
+        align-items: flex-start;
+        padding: 8px 6px;
+        font-size: 13px;
+    }
+    .file-item {
+        padding: 8px;
+        font-size: 13px;
+    }
+    #logContent {
+        padding: 10px;
+        font-size: 11px;
+        height: 250px;
+    }
+    .ai-response {
+        font-size: 12px;
+    }
+    .terminal-wrapper {
+        padding: 6px;
+        border-radius: 8px;
+    }
+    .login-container {
+        max-width: 98vw;
+        margin: 5vh auto;
+        padding: 0 2vw;
+    }
+    .login-input {
+        padding: 10px;
+        font-size: 14px;
+    }
 }
 
 @media (max-width: 480px) {
-  .nav-title {
-    font-size: 16px;
-  }
-  h1, h2, h3 {
-    font-size: 1.1em;
-  }
-  .btn, .btn-green {
-    padding: 8px 10px;
-    font-size: 12px;
-    border-radius: 8px;
-  }
-  .upload-form-container {
-    padding: 8px 2px;
-    margin-bottom: 10px;
-  }
-  .flash-message {
-    padding: 8px;
-    font-size: 13px;
-  }
+    .nav-title {
+        font-size: 16px;
+    }
+    h1, h2, h3 {
+        font-size: 1.1em;
+    }
+    .btn, .btn-green {
+        padding: 8px 10px;
+        font-size: 12px;
+        border-radius: 8px;
+    }
+    .upload-form-container {
+        padding: 8px;
+        margin-bottom: 10px;
+    }
+    .flash-message {
+        padding: 8px;
+        font-size: 13px;
+    }
 }

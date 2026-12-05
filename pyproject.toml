@@ -1,0 +1,56 @@
+[build-system]
+requires = ["setuptools>=66.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "home-dashboard"
+version = "2.1.0"
+description = "Interface web de monitoring, exploration de fichiers, analyse de logs IA, domotique et terminal PTY pour serveur Linux."
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+dependencies = [
+    "Flask>=3.0,<4.0",
+    "Flask-Login>=0.6.3,<1.0",
+    "Flask-SocketIO>=5.3,<6.0",
+    "Flask-Limiter>=3.5,<4.0",
+    "Flask-WTF>=1.2,<2.0",
+    "simple-websocket>=1.0,<2.0",
+    "requests>=2.31,<3.0",
+    "psutil>=5.9,<8.0",
+    "beautifulsoup4>=4.12,<5.0",
+    "python-dotenv>=1.0,<2.0",
+    "Werkzeug>=3.0,<4.0",
+    "python-nmap>=0.7.1,<1.0",
+    "gunicorn>=22.0,<24.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0,<10.0",
+    "ruff>=0.6,<1.0",
+]
+
+[tool.setuptools]
+py-modules = ["app_v2", "config_v2", "wsgi"]
+packages = ["services"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = "-ra"
+
+[tool.ruff]
+target-version = "py310"
+line-length = 100
+exclude = [".venv", "static/vendor"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S"]
+ignore = [
+    "E501",  # Handled pragmatically for long French UI messages/prompts
+    "S101",  # Assert statements used in tests
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*.py" = ["S104", "S105", "S106", "S108", "S110"]
